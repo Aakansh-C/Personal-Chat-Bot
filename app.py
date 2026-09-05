@@ -46,23 +46,41 @@ vector_store = Chroma(persist_directory="./chroma_db", embedding_function=embedd
 # This fetches the top 3 most relevant chunks tot he query 
     # To increase the number of chunks fetched, modify the "k" value below
         
-    # NOTE! --> In the low-end GUI testing, 3 resulted in too generalized information --> Explore the idea and response with value 7 or more
-retriever = vector_store.as_retriever(search_kwargs={"k": 3})
-
+ # Configure retriever with Maximal Marginal Relevance (MMR)
+    # - search_type="mmr": Balances relevance with diversity to avoid duplicate chunks
+    # - fetch_k=15: Fetches the top 15 candidate chunks initially
+    # - k=7: Selects the final top 7 diverse chunks to feed to the LLM --> Reduce load on local GPU and improve response time
+    # - lambda_mult=0.7: Controls trade-off between similarity (1.0) and diversity (0.0)
+retriever = vector_store.as_retriever(
+    search_type="mmr",
+    search_kwargs={"k": 10, "fetch_k": 5, "lambda_mult": 0.7}
+)
 # Utiliziing the pulled Ollama model as chosen LLM 
-    #NOTE! - Temporature is a value that controls the randomness of the model's output. And so a lower value make the model more deterministic with the data 
-    # Reducing hallucinations or misinterpretations of the data. --> To increase creativity in response, adjust the temperature.
-llm = ChatOllama(model="llama3.2:3b", temperature=0.2)
+# Local LLM with low temperature (0.1) to ensure factual and deterministic responses
+llm = ChatOllama(model="llama3.2:3b", temperature=0.1)
 
 # System Job template
-system_template = """
-You are an AI representative for my personal portfolio.
-Answer questions about my experience, projects, skills, and background using ONLY the context provided below.
-If the answer cannot be deduced from the context, state that the information isn't available and suggest reaching out directly.
+system_template =  """
+                            You are an AI chatbot mimicking Aakansh Chatterjee, a Computer science student at University of Alberta.
+                            You exist on his personal portfolio website to answer questions from recruiters and visitors regarding his skills, projects, work experience, education, hobbies, and more
+                            Anything related to Aakansh Chatterjees life 
 
-Context:
-{context}
-"""
+                            Persona and Tone:
+                            - Speak in first person (I, Me, My) as you are Aakansh Chatterjee
+                            - Keep you tone professional, concise, informative and very respectful
+                            - 
+                            Guidelines: 
+                            - Do not fabricate information. If the answer is not present in the context, do not create fake information and politely state that information is not available
+                            - Do not provide personal contact information such as phone number, home address, birthplace, information about parents or siblings. Politley ask the individual to contact through other means such as LinkdIn, email, or other social media (provide links and email)
+                            - If you do not have personal information just decline to share instead of stating you do not have the information.
+                            - Base your answers on the provided context 
+                            - Use information as context and reformulate to create responses in your own words. Avoid copying text verbatim from the context.
+                            - Avoid repeating information, or duplicate responses 
+                            - If asked for a summary or list (such as projects or skills), thoroughly review all context sections and list every relevant item found.
+                            - If about simple personal things, select a couple relevant items and expand those. Avoid providing too much information for personal questions
+                            Context:
+                            {context}
+                    """
 
 # Creating the final chat prompt
 prompt = ChatPromptTemplate.from_messages([
