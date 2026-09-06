@@ -102,6 +102,9 @@ rag_chain = (
 class QueryRequest(BaseModel):
     query: str
 
+
+# Light weight GET request for conneciton check on website end
+
 @app.post("/api/chat")
 async def chat_endpoint(request: QueryRequest):
     """
@@ -110,6 +113,15 @@ async def chat_endpoint(request: QueryRequest):
     """
     response = rag_chain.invoke(request.query)
     return {"response": response}
+
+@app.get("/api/chat")
+async def health_check():
+    """
+    Lightweight health check endpoint for frontend status pings.
+    Returns 200 OK without running Ollama inference.
+    """
+    return {"status": "online"}
+
 
 if __name__ == "__main__":
     import uvicorn
