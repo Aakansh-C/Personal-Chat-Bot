@@ -1,2 +1,6 @@
+# local env files
+.env*.local
+.env
+
 data/
 chroma_db/
